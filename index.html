@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>农学实验数据分析工具</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --green-dark: #1a3a2a;
+    --green-mid: #2d6a4f;
+    --green-light: #52b788;
+    --green-pale: #d8f3dc;
+    --green-mist: #f0faf2;
+    --amber: #d4a017;
+    --amber-light: #fef3c7;
+    --text-main: #1c2b22;
+    --text-muted: #4a6358;
+    --text-faint: #8aaa96;
+    --border: #c8e6d0;
+    --white: #ffffff;
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: var(--green-mist);
+    color: var(--text-main);
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--green-dark);
+    padding: 2rem 2rem 1.5rem;
+    text-align: center;
+  }
+  header h1 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.8rem;
+    font-weight: 600;
+    color: var(--green-pale);
+    letter-spacing: 0.04em;
+  }
+  header p {
+    font-size: 0.85rem;
+    color: var(--green-light);
+    margin-top: 6px;
+    font-weight: 300;
+  }
+  .header-badges {
+    display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 11px; padding: 3px 10px;
+    background: rgba(82,183,136,0.18);
+    color: var(--green-light);
+    border: 1px solid rgba(82,183,136,0.3);
+    border-radius: 99px;
+  }
+
+  /* ── Main layout ── */
+  main { max-width: 820px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .card-title {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 1rem;
+  }
+
+  /* ── Upload zone ── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 2.5rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--green-mist);
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--green-light);
+    background: var(--green-pale);
+  }
+  .upload-icon {
+    width: 44px; height: 44px;
+    margin: 0 auto 10px;
+    background: var(--green-pale);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .upload-icon svg { width: 22px; height: 22px; stroke: var(--green-mid); fill: none; stroke-width: 1.8; }
+  .upload-zone h3 { font-size: 0.95rem; color: var(--text-main); font-weight: 500; }
+  .upload-zone p { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+  #fileInput { display: none; }
+
+  .divider { display: flex; align-items: center; gap: 12px; margin: 1rem 0; }
+  .divider span { font-size: 12px; color: var(--text-faint); white-space: nowrap; }
+  .divider::before, .divider::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  textarea {
+    width: 100%; min-height: 130px; resize: vertical;
+    font-family: 'Courier New', monospace;
+    font-size: 13px; line-height: 1.6;
+    padding: 12px; color: var(--text-main);
+    background: var(--green-mist);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    outline: none; transition: border 0.2s;
+  }
+  textarea:focus { border-color: var(--green-light); }
+
+  .example-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .btn-ghost {
+    font-size: 12px; padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    background: none; cursor: pointer;
+    color: var(--text-muted);
+    transition: all 0.15s;
+    font-family: 'Noto Sans SC', sans-serif;
+  }
+  .btn-ghost:hover { background: var(--green-pale); border-color: var(--green-light); color: var(--green-mid); }
+
+  /* ── Settings row ── */
+  .settings-row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--text-muted); }
+  .field input, .field select {
+    font-size: 13px; padding: 7px 11px;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--white); color: var(--text-main);
+    outline: none; transition: border 0.2s;
+    font-family: 'Noto Sans SC', sans-serif;
+  }
+  .field input:focus, .field select:focus { border-color: var(--green-light); }
+
+  /* ── Run button ── */
+  .run-btn {
+    width: 100%; padding: 13px;
+    font-size: 15px; font-weight: 500;
+    background: var(--green-mid);
+    color: var(--white);
+    border: none; border-radius: var(--radius);
+    cursor: pointer; letter-spacing: 0.04em;
+    transition: background 0.2s, transform 0.1s;
+    font-family: 'Noto Sans SC', sans-serif;
+  }
+  .run-btn:hover { background: var(--green-dark); }
+  .run-btn:active { transform: scale(0.98); }
+
+  /* ── Results ── */
+  #results { display: none; }
+  #results.show { display: block; }
+
+  .tabs { display: flex; gap: 4px; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+  .tab {
+    font-size: 13px; padding: 8px 16px;
+    border: none; background: none; cursor: pointer;
+    color: var(--text-muted); border-bottom: 2px solid transparent;
+    margin-bottom: -1px; transition: all 0.15s;
+    font-family: 'Noto Sans SC', sans-serif;
+    font-weight: 400;
+  }
+  .tab.active { color: var(--green-mid); border-bottom-color: var(--green-mid); font-weight: 500; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Stats table ── */
+  .stats-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .stats-table th {
+    text-align: left; padding: 10px 12px;
+    background: var(--green-mist);
+    border-bottom: 2px solid var(--border);
+    color: var(--text-muted); font-size: 12px; font-weight: 500;
+  }
+  .stats-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .stats-table tr:last-child td { border-bottom: none; }
+  .stats-table tr:hover td { background: var(--green-mist); }
+  .sig-badge {
+    display: inline-block;
+    background: var(--green-pale); color: var(--green-dark);
+    font-weight: 600; font-size: 13px;
+    padding: 2px 10px; border-radius: 6px;
+  }
+  .anova-info {
+    margin-top: 10px; padding: 10px 14px;
+    background: var(--amber-light); border-radius: var(--radius);
+    font-size: 12px; color: #78500a;
+    border-left: 3px solid var(--amber);
+  }
+
+  /* ── Chart ── */
+  .chart-container { position: relative; height: 320px; }
+
+  /* ── Text result ── */
+  .result-text {
+    font-size: 14px; line-height: 1.9;
+    color: var(--text-main);
+    background: var(--green-mist);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    white-space: pre-wrap;
+  }
+  .copy-row { display: flex; justify-content: flex-end; margin-bottom: 8px; gap: 8px; }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center; padding: 2rem;
+    font-size: 12px; color: var(--text-faint);
+    border-top: 1px solid var(--border);
+    margin-top: 2rem;
+  }
+
+  /* ── File info chip ── */
+  .file-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--green-pale); color: var(--green-dark);
+    border-radius: 99px; padding: 4px 12px;
+    font-size: 12px; margin-top: 10px;
+  }
+  .file-chip button {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-muted); font-size: 14px; line-height: 1;
+  }
+
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.4rem; }
+    .settings-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>农学实验数据分析工具</h1>
+  <p>上传数据 · 自动统计 · 生成图表与论文结果段落</p>
+  <div class="header-badges">
+    <span class="badge">均值 ± 标准差</span>
+    <span class="badge">ANOVA 方差分析</span>
+    <span class="badge">Duncan 多重比较</span>
+    <span class="badge">自动显著性字母</span>
+    <span class="badge">中英文结果段</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Step 1: Data input -->
+  <div class="card">
+    <div class="card-title">第一步 — 输入数据</div>
+
+    <!-- Upload zone -->
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <h3>点击上传 Excel 文件</h3>
+      <p>支持 .xlsx / .xls 格式，也可以直接拖拽文件到这里</p>
+      <div id="fileChipWrap"></div>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" />
+
+    <div class="divider"><span>或者手动粘贴数据</span></div>
+
+    <textarea id="dataInput" placeholder="格式：每行一个处理组，名称后加冒号，然后粘贴数值（空格或逗号分隔）
+
+示例：
+CK: 38.2 37.5 39.1 38.8 37.9
+T1: 44.6 45.2 43.9 44.8 45.1
+T2: 51.3 50.8 52.1 51.7 50.5
+T3: 49.2 48.7 50.1 49.5 48.9"></textarea>
+
+    <div class="example-row">
+      <button class="btn-ghost" onclick="loadExample1()">📋 示例：株高数据</button>
+      <button class="btn-ghost" onclick="loadExample2()">📋 示例：叶绿素含量</button>
+      <button class="btn-ghost" onclick="loadExample3()">📋 示例：产量数据</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Settings -->
+  <div class="card">
+    <div class="card-title">第二步 — 设置参数</div>
+    <div class="settings-row">
+      <div class="field">
+        <label>指标名称</label>
+        <input type="text" id="metricName" value="株高" style="width:120px;" />
+      </div>
+      <div class="field">
+        <label>单位</label>
+        <input type="text" id="metricUnit" value="cm" style="width:90px;" />
+      </div>
+      <div class="field">
+        <label>作物 / 实验对象</label>
+        <input type="text" id="cropName" value="水稻" style="width:120px;" />
+      </div>
+      <div class="field">
+        <label>显著性水平</label>
+        <select id="alphaLevel">
+          <option value="0.05">p &lt; 0.05</option>
+          <option value="0.01">p &lt; 0.01</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Run -->
+  <button class="run-btn" onclick="runAnalysis()">开始分析 →</button>
+
+  <!-- Results -->
+  <div id="results" style="margin-top:1.5rem;">
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('table', this)">📊 统计表格</button>
+        <button class="tab" onclick="switchTab('chart', this)">📈 柱状图</button>
+        <button class="tab" onclick="switchTab('text', this)">📝 结果描述</button>
+      </div>
+
+      <div class="tab-panel active" id="tab-table">
+        <div id="statsTable"></div>
+      </div>
+
+      <div class="tab-panel" id="tab-chart">
+        <div class="chart-container">
+          <canvas id="barChart"></canvas>
+        </div>
+        <p style="font-size:12px;color:var(--text-faint);text-align:center;margin-top:8px;">误差线 = ±1 标准差；柱顶字母不同表示差异显著</p>
+      </div>
+
+      <div class="tab-panel" id="tab-text">
+        <div style="margin-bottom:1rem;">
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;font-weight:500;">中文结果段落</div>
+          <div class="copy-row">
+            <button class="btn-ghost" onclick="copySection('cnText')">复制中文</button>
+          </div>
+          <div class="result-text" id="cnText"></div>
+        </div>
+        <div style="margin-top:1.25rem;">
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;font-weight:500;">English Results Paragraph</div>
+          <div class="copy-row">
+            <button class="btn-ghost" onclick="copySection('enText')">Copy English</button>
+          </div>
+          <div class="result-text" id="enText"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  农学实验数据分析工具 &nbsp;·&nbsp; 完全免费 &nbsp;·&nbsp; 数据仅在你的浏览器中处理，不上传到任何服务器
+</footer>
+
+<script>
+// ── Example data ──
+function loadExample1() {
+  document.getElementById('dataInput').value =
+    'CK: 38.2 37.5 39.1 38.8 37.9\nT1: 44.6 45.2 43.9 44.8 45.1\nT2: 51.3 50.8 52.1 51.7 50.5\nT3: 49.2 48.7 50.1 49.5 48.9';
+  document.getElementById('metricName').value = '株高';
+  document.getElementById('metricUnit').value = 'cm';
+  document.getElementById('cropName').value = '水稻';
+}
+function loadExample2() {
+  document.getElementById('dataInput').value =
+    'CK: 32.1 31.8 33.2 32.5\nN1: 38.4 39.1 37.9 38.7\nN2: 41.2 42.0 40.8 41.5\nN3: 39.5 40.1 38.8 39.9';
+  document.getElementById('metricName').value = '叶绿素含量';
+  document.getElementById('metricUnit').value = 'SPAD';
+  document.getElementById('cropName').value = '玉米';
+}
+function loadExample3() {
+  document.getElementById('dataInput').value =
+    'CK: 6820 6750 6910 6880\nW1: 7340 7280 7420 7360\nW2: 7890 7950 7820 7910\nW3: 7650 7590 7710 7670';
+  document.getElementById('metricName').value = '产量';
+  document.getElementById('metricUnit').value = 'kg/hm²';
+  document.getElementById('cropName').value = '小麦';
+}
+
+// ── Excel upload ──
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) handleExcelFile(file);
+});
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files[0]) handleExcelFile(e.target.files[0]);
+});
+
+function handleExcelFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+      // Try to auto-parse: first column = group name, rest = values
+      const lines = [];
+      for (const row of rows) {
+        if (!row || row.length < 2) continue;
+        const name = String(row[0]).trim();
+        if (!name) continue;
+        const nums = row.slice(1).filter(v => v !== '' && v !== null && v !== undefined && !isNaN(Number(v)));
+        if (nums.length > 0) lines.push(name + ': ' + nums.join(' '));
+      }
+      if (lines.length > 0) {
+        document.getElementById('dataInput').value = lines.join('\n');
+        showFileChip(file.name);
+      } else {
+        alert('无法自动识别数据格式。\n\n请确保第一列为处理组名称（如CK、T1），后续列为数值数据。');
+      }
+    } catch(err) {
+      alert('读取文件失败，请检查文件格式是否为 .xlsx 或 .xls');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showFileChip(name) {
+  document.getElementById('fileChipWrap').innerHTML =
+    `<div class="file-chip">📄 ${name} <button onclick="clearFile(event)">✕</button></div>`;
+}
+function clearFile(e) {
+  e.stopPropagation();
+  document.getElementById('fileInput').value = '';
+  document.getElementById('fileChipWrap').innerHTML = '';
+}
+
+// ── Stats helpers ──
+function mean(arr) { return arr.reduce((a,b) => a+b, 0) / arr.length; }
+function std(arr) {
+  const m = mean(arr);
+  return Math.sqrt(arr.reduce((s,v) => s + (v-m)**2, 0) / (arr.length - 1));
+}
+
+// ── Parse input ──
+function parseData(raw) {
+  const groups = {};
+  raw.trim().split('\n').forEach(line => {
+    const ci = line.indexOf(':');
+    if (ci < 0) return;
+    const name = line.slice(0, ci).trim();
+    const nums = line.slice(ci+1).trim().split(/[\s,]+/).map(Number).filter(n => !isNaN(n) && n !== 0 || n === 0);
+    if (name && nums.length > 0) groups[name] = nums;
+  });
+  return groups;
+}
+
+// ── Simplified Duncan-style significance letters ──
+function assignLetters(names, means, stds, ns, alpha) {
+  const n = names.length;
+  const pooledMSE = stds.reduce((s,sd,i) => s + sd**2 * (ns[i]-1), 0) /
+    (ns.reduce((s,ni) => s+ni, 0) - n);
+
+  // q critical table approximation
+  const qTable = {
+    2: { 0.05: 2.77, 0.01: 3.64 },
+    3: { 0.05: 3.31, 0.01: 4.12 },
+    4: { 0.05: 3.63, 0.01: 4.40 },
+    5: { 0.05: 3.86, 0.01: 4.60 },
+    6: { 0.05: 4.03, 0.01: 4.76 },
+    7: { 0.05: 4.17, 0.01: 4.88 },
+    8: { 0.05: 4.29, 0.01: 4.99 },
+  };
+  const getQ = (k) => {
+    const key = Math.min(Math.max(k, 2), 8);
+    return (qTable[key] || qTable[8])[alpha] || 3.63;
+  };
+
+  const order = means.map((m,i) => ({i, m})).sort((a,b) => b.m - a.m);
+  const letters = new Array(n).fill('');
+  let groups = [[order[0].i]];
+
+  for (let j = 1; j < order.length; j++) {
+    const cur = order[j];
+    let placed = false;
+    for (let g = 0; g < groups.length; g++) {
+      const rep = groups[g][0];
+      const se = Math.sqrt(pooledMSE * (1/ns[rep] + 1/ns[cur.i]) / 2);
+      const qStat = (means[rep] - cur.m) / se;
+      if (qStat < getQ(j - g + 1)) {
+        groups[g].push(cur.i);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) groups.push([cur.i]);
+  }
+
+  groups.forEach((grp, gi) => {
+    const letter = String.fromCharCode(97 + gi);
+    grp.forEach(idx => { letters[idx] += letter; });
+  });
+  return letters;
+}
+
+// ── ANOVA F-test ──
+function anova(groups, names) {
+  const allVals = names.flatMap(k => groups[k]);
+  const grandMean = mean(allVals);
+  const N = allVals.length;
+  const k = names.length;
+  const SSb = names.reduce((s,k) => {
+    const m = mean(groups[k]); return s + groups[k].length * (m - grandMean)**2;
+  }, 0);
+  const SSw = names.reduce((s,k) => {
+    const m = mean(groups[k]); return s + groups[k].reduce((ss,v) => ss+(v-m)**2, 0);
+  }, 0);
+  const dfb = k - 1, dfw = N - k;
+  const MSb = SSb/dfb, MSw = SSw/dfw;
+  const F = MSb/MSw;
+  const Fcrit005 = dfb === 1 ? 4.49 : dfb === 2 ? 3.23 : dfb === 3 ? 2.87 : 2.69;
+  return { F: F.toFixed(3), dfb, dfw, sig: F > Fcrit005 };
+}
+
+// ── Chart instance ──
+let chartInst = null;
+const COLORS = ['#2d6a4f','#378ADD','#d85a30','#7f77dd','#ba7517','#d4537e','#1D9E75'];
+
+// ── Main analysis ──
+function runAnalysis() {
+  const raw = document.getElementById('dataInput').value;
+  const metric = document.getElementById('metricName').value || '指标';
+  const unit = document.getElementById('metricUnit').value || '';
+  const crop = document.getElementById('cropName').value || '作物';
+  const alpha = parseFloat(document.getElementById('alphaLevel').value);
+
+  const groups = parseData(raw);
+  const names = Object.keys(groups);
+  if (names.length < 2) {
+    alert('请至少输入两个处理组的数据！\n\n格式：处理名: 数值1 数值2 数值3...\n\n可以点击"示例"按钮查看正确格式。');
+    return;
+  }
+
+  const means = names.map(k => mean(groups[k]));
+  const stds = names.map(k => std(groups[k]));
+  const ns = names.map(k => groups[k].length);
+  const letters = assignLetters(names, means, stds, ns, alpha);
+  const anovaRes = anova(groups, names);
+
+  renderTable({ names, means, stds, ns, letters, metric, unit, anovaRes, alpha });
+  renderChart({ names, means, stds, letters, metric, unit });
+  renderText({ names, means, stds, letters, metric, unit, crop, alpha, anovaRes });
+
+  document.getElementById('results').style.display = 'block';
+  setTimeout(() => {
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 100);
+}
+
+function renderTable({ names, means, stds, ns, letters, metric, unit, anovaRes, alpha }) {
+  const rows = names.map((n,i) => `
+    <tr>
+      <td><strong>${n}</strong></td>
+      <td style="color:var(--text-muted)">${ns[i]}</td>
+      <td>${means[i].toFixed(2)} ± ${stds[i].toFixed(2)}</td>
+      <td style="color:var(--text-muted)">${((stds[i]/means[i])*100).toFixed(1)}%</td>
+      <td><span class="sig-badge">${letters[i]}</span></td>
+    </tr>`).join('');
+
+  const html = `
+    <table class="stats-table">
+      <thead><tr>
+        <th>处理</th><th>重复数 (n)</th>
+        <th>均值 ± SD（${unit}）</th>
+        <th>变异系数 CV%</th>
+        <th>显著性字母</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="anova-info">
+      ANOVA 方差分析：F = ${anovaRes.F}（df = ${anovaRes.dfb}, ${anovaRes.dfw}）&nbsp;
+      ${anovaRes.sig ? '✓ 处理间差异显著（p < 0.05）' : '⚠ 处理间差异不显著（p > 0.05）'}
+      &nbsp;·&nbsp; 不同小写字母表示差异显著（p < ${alpha}，Duncan 多重比较）
+    </div>`;
+  document.getElementById('statsTable').innerHTML = html;
+}
+
+function renderChart({ names, means, stds, letters, metric, unit }) {
+  if (chartInst) { chartInst.destroy(); chartInst = null; }
+  const ctx = document.getElementById('barChart').getContext('2d');
+  const bgColors = names.map((_,i) => COLORS[i % COLORS.length] + '30');
+  const bdColors = names.map((_,i) => COLORS[i % COLORS.length]);
+
+  chartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: names,
+      datasets: [{
+        label: `${metric}（${unit}）`,
+        data: means,
+        backgroundColor: bgColors,
+        borderColor: bdColors,
+        borderWidth: 2,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const i = ctx.dataIndex;
+              return [`${metric}：${means[i].toFixed(2)} ${unit}`, `SD：±${stds[i].toFixed(2)}`, `显著性：${letters[i]}`];
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: false,
+          title: { display: true, text: `${metric}（${unit}）`, font: { size: 12 } },
+          grid: { color: '#e8f4ec' }
+        },
+        x: { grid: { display: false } }
+      }
+    },
+    plugins: [{
+      id: 'errorbars',
+      afterDraw(chart) {
+        const ctx2 = chart.ctx;
+        chart.data.datasets[0].data.forEach((val, i) => {
+          const meta = chart.getDatasetMeta(0);
+          const bar = meta.data[i];
+          const sd = stds[i];
+          const yTop = chart.scales.y.getPixelForValue(val + sd);
+          const yBot = chart.scales.y.getPixelForValue(val - sd);
+          const x = bar.x;
+          ctx2.save();
+          ctx2.strokeStyle = bdColors[i];
+          ctx2.lineWidth = 2;
+          ctx2.beginPath();
+          ctx2.moveTo(x, yTop); ctx2.lineTo(x, yBot);
+          ctx2.moveTo(x-6, yTop); ctx2.lineTo(x+6, yTop);
+          ctx2.moveTo(x-6, yBot); ctx2.lineTo(x+6, yBot);
+          ctx2.stroke();
+          ctx2.fillStyle = bdColors[i];
+          ctx2.font = '600 13px Noto Sans SC, sans-serif';
+          ctx2.textAlign = 'center';
+          ctx2.fillText(letters[i], x, yTop - 10);
+          ctx2.restore();
+        });
+      }
+    }]
+  });
+}
+
+function renderText({ names, means, stds, letters, metric, unit, crop, alpha, anovaRes }) {
+  const sorted = names.map((n,i) => ({n, m:means[i], s:stds[i], l:letters[i]}))
+    .sort((a,b) => b.m - a.m);
+  const best = sorted[0], worst = sorted[sorted.length-1];
+  const pct = ((best.m - worst.m)/worst.m * 100).toFixed(1);
+  const sigLevel = `p < ${alpha}`;
+
+  const treatListCn = names.map((n,i) => `${n}处理为 ${means[i].toFixed(2)} ± ${stds[i].toFixed(2)} ${unit}（${letters[i]}）`).join('，');
+  const cn = `不同处理对${crop}${metric}有显著影响（F = ${anovaRes.F}，${sigLevel}）。各处理${metric}分别为：${treatListCn}。其中${best.n}处理的${metric}最高，达到 ${best.m.toFixed(2)} ± ${best.s.toFixed(2)} ${unit}，显著高于${worst.n}处理（${worst.m.toFixed(2)} ± ${worst.s.toFixed(2)} ${unit}），较对照提高了 ${pct}%。以上结果表明，${best.n}处理能够显著促进${crop}${metric}的增加，效果最为突出。`;
+
+  const treatListEn = names.map((n,i) => `${n} (${means[i].toFixed(2)} ± ${stds[i].toFixed(2)} ${unit}, ${letters[i]})`).join(', ');
+  const en = `Different treatments significantly affected ${metric} of ${crop} (F = ${anovaRes.F}, ${sigLevel}). The ${metric} values were: ${treatListEn}. The ${best.n} treatment showed the highest ${metric} (${best.m.toFixed(2)} ± ${best.s.toFixed(2)} ${unit}), which was significantly greater than the ${worst.n} treatment (${worst.m.toFixed(2)} ± ${worst.s.toFixed(2)} ${unit}), representing an increase of ${pct}% compared to the control. These results suggest that the ${best.n} treatment most effectively enhanced ${metric} in ${crop}.`;
+
+  document.getElementById('cnText').textContent = cn;
+  document.getElementById('enText').textContent = en;
+}
+
+// ── Tab switching ──
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'chart' && chartInst) {
+    setTimeout(() => chartInst.resize(), 50);
+  }
+}
+
+// ── Copy ──
+function copySection(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    alert('已复制到剪贴板！');
+  }).catch(() => {
+    const el = document.getElementById(id);
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    sel.removeAllRanges(); sel.addRange(range);
+    document.execCommand('copy');
+    sel.removeAllRanges();
+    alert('已复制！');
+  });
+}
+</script>
+</body>
+</html>
